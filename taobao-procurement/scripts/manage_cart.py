@@ -69,6 +69,9 @@ def setup_driver():
 def check_login_status(driver):
     """检查当前是否处于登录状态
 
+    通过检查页面上是否存在"退出"链接或"我的淘宝"入口来判断。
+    已登录状态下，淘宝首页会显示用户相关的导航入口。
+
     返回:
         True 已登录 / False 未登录或登录态失效
     """
@@ -84,21 +87,33 @@ def check_login_status(driver):
     if title == "登录":
         return False
 
-    # 进一步检查页面是否有登录弹窗
-    has_login_popup = driver.execute_script("""
-        var popups = document.querySelectorAll('[class*="login"], [class*="modal"]');
-        for (var i = 0; i < popups.length; i++) {
-            var text = popups[i].textContent;
-            if (text.includes('登录') || text.includes('请重新登录')) {
+    # 核心判断：检查页面上是否有"退出"或"我的淘宝"等已登录标志
+    is_logged_in = driver.execute_script("""
+        // 检查是否有"退出"链接（已登录状态的明确标志）
+        var logoutLinks = document.querySelectorAll('a, span, div');
+        for (var i = 0; i < logoutLinks.length; i++) {
+            var text = logoutLinks[i].textContent.trim();
+            if (text === '退出' || text === '退出登录' || text === '注销') {
                 return true;
             }
         }
+        // 检查是否有"我的淘宝"入口且不是登录引导
+        var myTaobao = document.querySelectorAll('a');
+        for (var i = 0; i < myTaobao.length; i++) {
+            var text = myTaobao[i].textContent.trim();
+            var href = myTaobao[i].getAttribute('href') || '';
+            if (text === '我的淘宝' && !href.includes('login')) {
+                return true;
+            }
+        }
+        // 检查是否有88VIP标识（已登录用户特征）
+        var pageText = document.body.textContent;
+        if (pageText.includes('88VIP') && pageText.includes('我的淘宝')) {
+            return true;
+        }
         return false;
     """)
-    if has_login_popup:
-        return False
-
-    return True
+    return is_logged_in
 
 
 def do_sms_login(driver):
@@ -123,6 +138,17 @@ def do_sms_login(driver):
     print("[登录] 开始短信验证码登录...")
     driver.get("https://login.taobao.com/member/login.jhtml")
     time.sleep(5)
+
+    # 如果已经登录，访问登录页会被重定向到 my.taobao.com 或 i.taobao.com
+    current_url = driver.current_url
+    if "my.taobao.com" in current_url or "i.taobao.com" in current_url:
+        print(f"[登录] 检测到已登录，当前URL: {current_url[:60]}")
+        return True
+
+    # 调试截图
+    debug_ss = "/home/xixil/项目文件/AI个性电台/taobao-procurement/output/debug_login_start.png"
+    driver.save_screenshot(debug_ss)
+    print(f"[登录] 调试截图: {debug_ss}")
 
     # 检查当前是否已经是短信登录模式
     is_sms_mode = driver.execute_script("""
@@ -349,6 +375,29 @@ def do_sms_login(driver):
 
     # 清理验证码文件
     VERIFY_CODE_FILE.unlink(missing_ok=True)
+
+    # 步骤7: 处理"确认登录"二次确认页面
+    print("[登录] 步骤7: 检查是否需要二次确认...")
+    confirm_result = driver.execute_script("""
+        // 检测"确认登录"页面
+        var titleEl = document.querySelector('h2, .title, .login-title');
+        var pageText = document.body.textContent;
+        if (pageText.includes('确认登录') || (titleEl && titleEl.textContent.includes('确认登录'))) {
+            // 查找"快速进入"按钮
+            var btns = document.querySelectorAll('button, a');
+            for (var i = 0; i < btns.length; i++) {
+                if (btns[i].textContent.trim() === '快速进入') {
+                    btns[i].click();
+                    return 'clicked_confirm_login';
+                }
+            }
+            return 'confirm_page_found_but_no_button';
+        }
+        return 'no_confirm_page';
+    """)
+    print(f"[登录] 二次确认: {confirm_result}")
+    if confirm_result == 'clicked_confirm_login':
+        time.sleep(5)
 
     # 验证登录结果
     current_url = driver.current_url

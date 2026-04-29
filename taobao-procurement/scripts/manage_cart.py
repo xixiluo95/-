@@ -178,10 +178,9 @@ def do_sms_login(driver):
         if (agreementDiv) {
             var checkbox = agreementDiv.querySelector('input[type="checkbox"]');
             if (checkbox) {
-                if (!checkbox.checked) {
-                    checkbox.click();
-                }
-                return 'clicked_agreement_div_checkbox';
+                checkbox.checked = true;
+                checkbox.dispatchEvent(new Event('change', {bubbles: true}));
+                return 'checked_agreement_div_checkbox';
             }
         }
 
@@ -191,10 +190,9 @@ def do_sms_login(driver):
             var parent = checkboxes[i].closest('.fm-agreement, div, label');
             var parentText = parent ? parent.textContent : '';
             if (parentText.includes('已阅读并同意') || parentText.includes('协议')) {
-                if (!checkboxes[i].checked) {
-                    checkboxes[i].click();
-                }
-                return 'clicked_checkbox_by_text';
+                checkboxes[i].checked = true;
+                checkboxes[i].dispatchEvent(new Event('change', {bubbles: true}));
+                return 'checked_checkbox_by_text';
             }
         }
 
@@ -203,10 +201,9 @@ def do_sms_login(driver):
         for (var i = 0; i < allInputs.length; i++) {
             var rect = allInputs[i].getBoundingClientRect();
             if (rect.y > 550 && rect.y < 590 && rect.width < 30 && rect.height < 30) {
-                if (!allInputs[i].checked) {
-                    allInputs[i].click();
-                }
-                return 'clicked_by_position';
+                allInputs[i].checked = true;
+                allInputs[i].dispatchEvent(new Event('change', {bubbles: true}));
+                return 'checked_by_position';
             }
         }
 
@@ -249,24 +246,35 @@ def do_sms_login(driver):
     # 步骤4: 等待用户输入验证码
     print(f"[登录] 步骤4: 等待验证码...")
     print(f"    验证码已发送到 {PHONE_NUMBER}")
-    print(f"    请查看手机短信，然后执行:")
-    print(f"        echo '验证码' > {VERIFY_CODE_FILE}")
+    print(f"    请查看手机短信，然后输入验证码")
+    print(f"    支持的方式:")
+    print(f"        1. 在此对话中直接回复: echo '验证码' > {VERIFY_CODE_FILE}")
+    print(f"        2. 设置环境变量: export TAOBAO_VERIFY_CODE='验证码'")
 
     max_wait = 300
     waited = 0
+    code = None
     while waited < max_wait:
+        # 方式1: 从文件读取
         if VERIFY_CODE_FILE.exists():
             code = VERIFY_CODE_FILE.read_text().strip()
             if code and len(code) >= 4:
-                print(f"[登录] 检测到验证码: {code}")
+                print(f"[登录] 从文件检测到验证码")
                 break
+        # 方式2: 从环境变量读取
+        code = os.getenv("TAOBAO_VERIFY_CODE", "").strip()
+        if code and len(code) >= 4:
+            print(f"[登录] 从环境变量检测到验证码")
+            break
         time.sleep(2)
         waited += 2
         if waited % 10 == 0:
-            print(f"[登录] 已等待 {waited} 秒...")
+            print(f"[登录] 已等待 {waited} 秒，请查看手机短信...")
     else:
-        print("[登录] 超时：未检测到验证码文件")
+        print("[登录] 超时：未检测到验证码")
         return False
+
+    print(f"[登录] 验证码: {code}")
 
     # 步骤5: 输入验证码
     print("[登录] 步骤5: 输入验证码...")
@@ -301,14 +309,16 @@ def do_sms_login(driver):
         if (agreementDiv) {
             var checkbox = agreementDiv.querySelector('input[type="checkbox"]');
             if (checkbox && !checkbox.checked) {
-                checkbox.click();
+                checkbox.checked = true;
+                checkbox.dispatchEvent(new Event('change', {bubbles: true}));
             }
         }
         // 兜底：检查所有checkbox
         var checkboxes = document.querySelectorAll('input[type="checkbox"]');
         for (var i = 0; i < checkboxes.length; i++) {
             if (!checkboxes[i].checked) {
-                checkboxes[i].click();
+                checkboxes[i].checked = true;
+                checkboxes[i].dispatchEvent(new Event('change', {bubbles: true}));
             }
         }
 

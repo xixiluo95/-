@@ -19,6 +19,20 @@
 - **天猫**: 文字"加入购物车"按钮 / 黄色购物车图标按钮
 - **淘宝C店**: `J_LinkAddCart` / `tb-btn-add` / `tb-action` 容器
 
+### 登录与验证码
+
+脚本内置自动登录刷新机制：
+
+1. **检测登录状态**：访问淘宝首页，检查是否被重定向到登录页
+2. **短信验证码登录**：
+   - 自动切换到短信登录模式
+   - 自动勾选"已阅读并同意协议"（精确DOM定位 `.fm-agreement > input[type=checkbox]`）
+   - 点击"获取验证码"按钮
+   - **验证码接收方式**（两种）：
+     - 写入文件：`echo '验证码' > /tmp/taobao_verification_code.txt`
+     - 环境变量：`export TAOBAO_VERIFY_CODE='验证码'`
+   - 自动输入验证码并点击登录
+
 ### 反检测配置
 
 - 移除 `navigator.webdriver` 标记

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# 输出和日志
+output/*.png
+output/*.html
+logs/*.log
+data/*.csv
+
+# 临时文件
+*.tmp
+*.bak
+
+# 环境配置
+.env
